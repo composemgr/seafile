@@ -1,118 +1,103 @@
-# nginx proxy address - http://172.17.0.1:8113
+# nginx proxy address - http://172.17.0.1:64338
 
 name: seafile
 x-logging: &default-logging
-  driver: json-file
   options:
-    max-size: "5m"
-    max-file: "1"
+    max-size: '5m'
+    max-file: '1'
+  driver: json-file
 
 services:
-  seafile:
+  app:
     image: seafileltd/seafile-mc:latest
-    pull_policy: always
     container_name: seafile-app
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
     hostname: ${BASE_HOST_NAME:-$HOSTNAME}
     restart: always
+    pull_policy: always
     logging: *default-logging
-    networks:
-      - seafile
-      - proxy
-      - cloudflare
-    ports:
-      - "172.17.0.1:8113:80"
     environment:
       TZ: ${TZ:-America/New_York}
-      SEAFILE_MYSQL_DB_HOST: seafile-db
-      INIT_SEAFILE_MYSQL_ROOT_PASSWORD: ${DB_ADMIN_PASS:-changeme_admin_password}
-      SEAFILE_MYSQL_DB_USER: ${DB_USER_NAME:-seafile}
-      SEAFILE_MYSQL_DB_PASSWORD: ${DB_USER_PASS:-changeme_db_password}
-      INIT_SEAFILE_ADMIN_EMAIL: ${APP_ADMIN_USER:-admin@example.com}
-      INIT_SEAFILE_ADMIN_PASSWORD: ${APP_ADMIN_PASS:-changeme_admin_password}
-      SEAFILE_SERVER_LETSENCRYPT: "false"
-      SEAFILE_SERVER_HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}.${BASE_DOMAIN_NAME:-example.com}
-      SEAFILE_SERVER_PROTOCOL: http
-      CACHE_PROVIDER: redis
-      REDIS_HOST: seafile-redis
       CONTAINER_NAME: seafile-app
       HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+      # MariaDB connection
+      SEAFILE_MYSQL_DB_HOST: seafile-db
+      SEAFILE_MYSQL_DB_USER: ${DB_USER_NAME:-seafile}
+      SEAFILE_MYSQL_DB_PASSWORD: ${DB_USER_PASS:-replace-with-a-random-password}
+      INIT_SEAFILE_MYSQL_ROOT_PASSWORD: ${DB_ADMIN_PASS:-replace-with-a-random-password}
+      # Initial admin account
+      INIT_SEAFILE_ADMIN_EMAIL: ${APP_ADMIN_USER:-admin@example.com}
+      INIT_SEAFILE_ADMIN_PASSWORD: ${APP_ADMIN_PASS:-replace-with-a-random-password}
+      # Site settings
+      SEAFILE_SERVER_HOSTNAME: ${BASE_HOST_NAME:-$HOSTNAME}
+      SEAFILE_SERVER_PROTOCOL: http
+      SEAFILE_SERVER_LETSENCRYPT: "false"
+      # Cache provider
+      CACHE_PROVIDER: redis
+      REDIS_HOST: seafile-redis
+    ports:
+      - '172.17.0.1:64338:80'
     volumes:
-      - ./volumes/data/seafile:/shared
+      - './volumes/data/seafile:/shared:z'
     depends_on:
       seafile-db:
         condition: service_healthy
       seafile-redis:
         condition: service_healthy
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:80"]
+      test: ['CMD', 'curl', '-f', 'http://localhost:80']
       interval: 30s
       timeout: 10s
       retries: 3
-    labels:
-      - 'traefik.enable=true'
-      - 'cloudflare.enable=true'
-      - 'traefik.docker.network=proxy'
-      - 'cloudflare.service=http://seafile-app:80'
-      - 'cloudflare.hostname=seafile.${CLOUDFLARE_ZONE_NAME:-}'
-      - 'traefik.http.routers.seafile-app.entrypoints=http'
-      - 'traefik.http.routers.seafile-app-secure.tls=true'
-      - 'traefik.http.routers.seafile-app.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
-      - 'traefik.http.middlewares.seafile-app-https-redirect.redirectscheme.scheme=https'
-      - 'traefik.http.routers.seafile-app.middlewares=seafile-app-https-redirect'
-      - 'traefik.http.routers.seafile-app-secure.entrypoints=https'
-      - 'traefik.http.routers.seafile-app-secure.rule=Host($(${BASE_HOST_NAME:-$HOSTNAME}))'
-      - 'traefik.http.routers.seafile-app-secure.tls.certresolver=cloudflare'
-      - 'traefik.http.routers.seafile-app-secure.service=seafile-app'
-      - 'traefik.http.services.seafile-app.loadbalancer.server.port=80'
+    networks:
+      - seafile
 
   seafile-db:
     image: mariadb:latest
-    pull_policy: always
     container_name: seafile-db
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
     hostname: seafile-db
     restart: always
+    pull_policy: always
     logging: *default-logging
-    networks:
-      - seafile
     environment:
       TZ: ${TZ:-America/New_York}
+      CONTAINER_NAME: seafile-db
       MARIADB_DATABASE: ${DB_CREATE_DATABASE_NAME:-seafile}
       MARIADB_USER: ${DB_USER_NAME:-seafile}
-      MARIADB_PASSWORD: ${DB_USER_PASS:-changeme_db_password}
-      MARIADB_ROOT_PASSWORD: ${DB_ADMIN_PASS:-changeme_admin_password}
-      CONTAINER_NAME: seafile-db
+      MARIADB_PASSWORD: ${DB_USER_PASS:-replace-with-a-random-password}
+      MARIADB_ROOT_PASSWORD: ${DB_ADMIN_PASS:-replace-with-a-random-password}
     volumes:
-      - ./volumes/data/db/mariadb/seafile:/var/lib/mysql
+      - './volumes/db/mariadb/seafile:/var/lib/mysql:z'
     healthcheck:
-      test: ["CMD", "healthcheck.sh", "--connect", "--innodb_initialized"]
+      test: ['CMD', 'healthcheck.sh', '--connect', '--innodb_initialized']
       interval: 30s
       timeout: 10s
       retries: 3
+    networks:
+      - seafile
 
   seafile-redis:
     image: redis:alpine
-    pull_policy: always
     container_name: seafile-redis
+    domainname: ${BASE_DOMAIN_NAME:-example.com}
     hostname: seafile-redis
     restart: always
+    pull_policy: always
     logging: *default-logging
-    networks:
-      - seafile
+    environment:
+      CONTAINER_NAME: seafile-redis
     volumes:
-      - ./volumes/data/db/redis/seafile:/data
+      - './volumes/db/redis/seafile:/data:z'
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 10s
       timeout: 5s
       retries: 3
-    environment:
-      CONTAINER_NAME: seafile-redis
+    networks:
+      - seafile
 
 networks:
   seafile:
     name: seafile
     external: false
-  proxy:
-    external: true
-  cloudflare:
-    external: true

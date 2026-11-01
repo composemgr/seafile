@@ -1,19 +1,19 @@
 ## 👋 Welcome to seafile 🚀
 
-High-performance file sync and share platform
+File sync and sharing platform with a web interface
 
 ## 📋 Description
 
-High-performance file sync and share platform
+File sync and sharing platform with a web interface
 
 ## 🚀 Services
 
-- **seafile**: seafile/seafile:latest
+- **app**: seafileltd/seafile-mc:latest
 
 ### Infrastructure Components
 
-- **seafile-db**: Mariadb database
-
+- **seafile-db**: mariadb:latest - MariaDB database
+- **seafile-redis**: redis:alpine - Redis cache
 
 ## 📦 Installation
 
@@ -26,7 +26,8 @@ curl -q -LSsf "https://raw.githubusercontent.com/composemgr/seafile/main/docker-
 ```bash
 git clone "https://github.com/composemgr/seafile" ~/.local/srv/docker/seafile
 cd ~/.local/srv/docker/seafile
-docker compose up -d
+cp default.env .env
+docker compose --env-file .env up -d
 ```
 
 ### Option 3: Using composemgr
@@ -40,20 +41,59 @@ composemgr install seafile
 
 ```shell
 TZ=America/New_York
+APP_ORG_NAME=Seafile
+DB_ADMIN_PASS=replace-with-a-random-password
+DB_USER_NAME=seafile
+DB_USER_PASS=replace-with-a-random-password
+DB_CREATE_DATABASE_NAME=seafile
+APP_ADMIN_USER=admin@example.com
+APP_ADMIN_PASS=replace-with-a-random-password
 ```
 
 See `docker-compose.yaml` for complete list of configurable options.
 
+### Environment Files
+
+`default.env.sample` holds the full set of variables and is copied to `.env`
+before starting the stack:
+
+```bash
+cp default.env .env
+docker compose --env-file .env up -d
+```
+
+`app.env.sample` holds the app-specific overrides and is copied to `app.env`:
+
+```bash
+cp app.env.sample app.env
+```
+
+`composemgr up` applies `app.env` and `default.env` automatically. Raw
+`docker compose` commands need `--env-file .env` to pick up the same values.
+
+### Reverse Proxy
+
+Three standalone compose files ship in this repo:
+
+| File | Use |
+|------|-----|
+| `docker-compose.yaml` | Default, published on `172.17.0.1:64338` |
+| `docker-compose.traefik.yaml` | Behind an existing external `traefik` network |
+| `docker-compose.tunnel.yaml` | Behind an existing external `cloudflare` tunnel network |
+
+```bash
+docker compose -f docker-compose.traefik.yaml --env-file .env up -d
+```
+
 ## 🌐 Access
 
-- **Web Interface**: http://172.17.0.1:8113
+- **Web Interface**: http://172.17.0.1:64338
 
 ## 📂 Volumes
 
-- `./volumes/data/seafile` - Data storage
-- `./volumes/config/seafile` - Data storage
-- `./volumes/data/db/mariadb/seafile` - Data storage
-
+- `./volumes/data/seafile` - Shared files and Seafile libraries
+- `./volumes/db/mariadb/seafile` - MariaDB data
+- `./volumes/db/redis/seafile` - Redis data
 ## 🔐 Security
 
 - Change all default passwords before deploying to production
@@ -61,30 +101,32 @@ See `docker-compose.yaml` for complete list of configurable options.
 - Configure HTTPS using a reverse proxy (nginx, traefik, caddy)
 - Regularly update Docker images for security patches
 - Backup your data regularly
+SEAFILE_SERVER_PROTOCOL is set to http and LEtsEncrypt is off - terminate TLS in your reverse proxy
+Back up both ./volumes/data/seafile and the MariaDB volume; the database alone is not enough
 
 ## 🔍 Logging
 
 ```shell
-docker compose logs -f seafile
+docker compose --env-file .env logs -f app
 ```
 
 ## 🛠️ Management
 
 ```bash
 # Start services
-docker compose up -d
+docker compose --env-file .env up -d
 
 # Stop services
-docker compose down
+docker compose --env-file .env down
 
 # Update to latest images
-docker compose pull && docker compose up -d
+docker compose --env-file .env pull && docker compose --env-file .env up -d
 
 # View logs
-docker compose logs -f
+docker compose --env-file .env logs -f
 
 # Restart services
-docker compose restart
+docker compose --env-file .env restart
 ```
 
 ## 📋 Requirements
